@@ -1,0 +1,49 @@
+# ---------------------------------------------------------------------------
+# Churn pipeline configuration
+#
+# Secrets and per-environment values come from the environment via ${VAR}
+# (with optional ${VAR:-default}). Everything else is a sensible default that
+# mirrors the experimentation notebook. Override per environment by pointing
+# CHURN_CONFIG at a different file, or by setting the referenced env vars.
+# ---------------------------------------------------------------------------
+
+database:
+  # e.g. postgresql+psycopg2://user:pass@host:5432/analytics
+  url: "${CHURN_DB_URL:-sqlite:///./analytics.db}"
+  source_schema: "analytics"
+  source_table: "customer_features"
+  snapshot_column: "snapshot_date"
+  output_schema: "analytics"
+  output_table: "churn_scores"
+
+split:
+  test_size: 0.20
+  calibration_size: 0.15
+  random_state: 42
+
+model:
+  # "lightgbm" is the production model. Use "random_forest" for a
+  # dependency-light run (CI / local) without LightGBM installed.
+  backend: "lightgbm"
+  early_stopping_rounds: 50
+  eval_size: 0.15
+  params: {}   # overrides on top of the tuned defaults in models/factory.py
+
+threshold:
+  strategy: "cost"     # "cost" or "f1"
+  cost_fp: 50.0        # TND: cost of a wasted retention action
+  cost_fn: 500.0       # TND: cost of losing a customer
+  grid_min: 0.05
+  grid_max: 0.95
+  grid_step: 0.01
+
+calibration:
+  enabled: true
+  method: "isotonic"   # or "sigmoid"
+
+registry:
+  base_dir: "${CHURN_REGISTRY_DIR:-./model_registry}"
+
+scoring:
+  write_to_db: false   # set true in prod to publish scores to the output table
+  write_to_file: true

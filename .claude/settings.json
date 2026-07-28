@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(.venv/Scripts/python.exe -c \"import docx; print\\('ok'\\)\")",
+      "Bash(.venv/Scripts/python.exe generate_report.py)",
+      "Bash(.venv/Scripts/pip.exe list *)",
+      "Bash(.venv/Scripts/python.exe run_demo.py)",
+      "Bash(python -c ' *)"
+    ]
+  }
+}

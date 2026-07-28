@@ -1,0 +1,68 @@
+name: churn-pipeline
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: analytics
+      POSTGRES_USER: ${CHURN_DB_USER:-churn}
+      POSTGRES_PASSWORD: ${CHURN_DB_PASSWORD:-churn_secret}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "${CHURN_DB_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CHURN_DB_USER:-churn} -d analytics"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  ingest:
+    build: .
+    command: [
+      "ingest",
+      "--data",         "/data/DATA (1).csv",
+      "--accounts",     "/data/ATB_ACCOUNTS.csv",
+      "--transactions", "/data/JM.csv",
+      "--as-of",        "${CHURN_AS_OF:-2026-06-01}"
+    ]
+    environment:
+      CHURN_DB_URL: postgresql+psycopg2://${CHURN_DB_USER:-churn}:${CHURN_DB_PASSWORD:-churn_secret}@db:5432/analytics
+    volumes:
+      - ${CHURN_DATA_DIR:-./sample_data}:/data:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["ingest"]
+
+  train:
+    build: .
+    command: ["train", "--as-of", "${CHURN_AS_OF:-2026-06-01}"]
+    environment:
+      CHURN_DB_URL: postgresql+psycopg2://${CHURN_DB_USER:-churn}:${CHURN_DB_PASSWORD:-churn_secret}@db:5432/analytics
+      CHURN_REGISTRY_DIR: /app/model_registry
+    volumes:
+      - model_registry:/app/model_registry
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["train"]
+
+  score:
+    build: .
+    command: ["score", "--as-of", "${CHURN_AS_OF:-2026-06-01}"]
+    environment:
+      CHURN_DB_URL: postgresql+psycopg2://${CHURN_DB_USER:-churn}:${CHURN_DB_PASSWORD:-churn_secret}@db:5432/analytics
+      CHURN_REGISTRY_DIR: /app/model_registry
+    volumes:
+      - model_registry:/app/model_registry
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["score"]
+
+volumes:
+  pgdata:
+  model_registry:

@@ -1,0 +1,14 @@
+model:
+  backend: "random_forest"
+registry:
+  base_dir: "./model_registry_local"
+scoring:
+  write_to_db: false
+  write_to_file: true
+database:
+  url: "sqlite:///./analytics_local.db"
+  source_schema: ""
+  source_table: "customer_features"
+calibration:
+  enabled: false
+  method: "isotonic"   # or "sigmoid"
